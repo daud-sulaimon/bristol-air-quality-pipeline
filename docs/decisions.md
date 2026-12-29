@@ -44,3 +44,21 @@ leaves the verdict blank instead.
 Readings are recorded in UTC. Traffic follows the clock, so for half the year 08:00 on the street is
 07:00 in the data. The data backs this up: in UTC, the weekday NOx peak comes an hour earlier in
 summer than in winter.
+
+## Check against figures someone else published
+
+Tests written from the same assumptions as the code can agree with it and still be wrong. The
+council's annual report gives an independent answer, so its averages are stored as a seed and compared
+on every build. The build fails if any average is more than 1 µg/m³ away. Two figures for Temple Way
+in 2021 account for the largest differences and may be typing errors in the report.
+
+## Compare the Clean Air Zone year with matched hours
+
+A simple before-and-after average misleads. St Pauls stopped reporting in May 2023, so its "after"
+period is mostly winter, when pollution is higher: NO2 appears to rise 21%. Pairing each hour with the
+one 52 weeks earlier compares like with like, and the rise is 4%.
+
+## A dashboard with its data inside
+
+The page is one HTML file built from the marts. It costs nothing to host, cannot be broken by a
+database being down, and shows a fixed snapshot rather than live figures.

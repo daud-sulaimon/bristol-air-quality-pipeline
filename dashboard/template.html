@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is Bristol's air getting cleaner?</title>
+<meta name="description" content="Eight years of hourly air quality readings from Bristol, checked against the council's published figures.">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss" crossorigin="anonymous"></script>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef);
+  --muted: light-dark(#666666, #9c9c9c);
+  --line: light-dark(#e2e2e2, #3a3a3a);
+  --quiet: light-dark(#c9c9c9, #565656);
+  --blue: light-dark(#257de0, #338ced);
+  --orange: light-dark(#f47230, #e76624);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 56px 20px 72px; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
+h2 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 6px; text-wrap: balance; }
+p { margin: 0 0 14px; max-width: 66ch; }
+a { color: var(--blue); }
+section { margin-top: 60px; }
+.muted { color: var(--muted); font-size: 0.92rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; margin: 36px 0 0; padding: 24px 0; border-block: 1px solid var(--line); }
+.facts dt { color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+.facts dd { margin: 0; font-size: 2rem; font-weight: 650; letter-spacing: -0.02em; }
+.facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 4px; }
+label { color: var(--muted); font-size: 0.92rem; }
+select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--page); border: 1px solid var(--quiet); border-radius: 6px; padding: 7px 10px; margin-left: 6px; max-width: 100%; }
+.chart { width: 100%; height: 380px; }
+.timeline { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 9px 14px; margin-top: 18px; font-size: 0.92rem; align-items: center; }
+.track { position: relative; height: 18px; }
+.track span { position: absolute; top: 0; bottom: 0; background: var(--blue); }
+.years { position: relative; height: 1.4em; color: var(--muted); }
+.years span { position: absolute; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; margin: 12px 0; }
+th, td { text-align: right; padding: 6px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+th { color: var(--muted); font-weight: 500; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
+@media (max-width: 560px) {
+  .timeline { grid-template-columns: 1fr; gap: 3px; }
+  .timeline .track { margin-bottom: 10px; }
+  .timeline > div:empty:not(.track) { display: none; }
+  .years span:nth-child(even) { display: none; }
+  th, td { padding-inline: 7px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Is Bristol's air getting cleaner?</h1>
+<p>Mostly, yes. Nitrogen dioxide, which comes largely from traffic, has fallen at most of the city's
+monitoring stations. One street in the centre, Colston Avenue, was still well over the legal limit
+in 2022.</p>
+<p class="muted">Built from hourly readings, <span id="period"></span>, by
+<a href="https://github.com/daud-sulaimon/bristol-air-quality-pipeline">a data pipeline by Daud Sulaimon</a>.</p>
+<dl class="facts" id="facts"></dl>
+
+<section>
+<h2>Yearly averages by station</h2>
+<p class="muted">Only years with at least 75% of hours recorded.</p>
+<div class="controls">
+<label>Pollutant<select id="pollutant"></select></label>
+<label>Highlight<select id="station"></select></label>
+</div>
+<div class="chart" id="annual" role="img" aria-label="Yearly average by station. The same figures are in the table below."></div>
+<details><summary>Show as a table</summary><div class="scroll" id="annual-table"></div></details>
+</section>
+
+<section>
+<h2 id="daily-title"></h2>
+<p class="muted">Average NO2 by hour in 2022, UK time. This follows the highlighted station above.</p>
+<div class="chart" id="daily" role="img" aria-label="Average nitrogen dioxide by hour of the day, weekdays and weekends."></div>
+</section>
+
+<section>
+<h2>After the Clean Air Zone began</h2>
+<p>Change in NO2 since 28 November 2022, up to October 2023. Each hour is compared with the same hour
+52 weeks earlier, so season, weekday and time of day match.</p>
+<div class="chart" id="zone" role="img" aria-label="Percentage change in nitrogen dioxide by station after the Clean Air Zone began."></div>
+<p class="muted">This shows what changed, not why. Weather and local roadworks also move these numbers.
+St Pauls and Temple Way stopped sending data in May 2023, so they cover about half the period.</p>
+</section>
+
+<section>
+<h2>Can you trust these numbers?</h2>
+<p id="check"></p>
+<div class="scroll" id="check-table"></div>
+<p class="muted">Published figures are from the council's
+<a href="https://www.bristol.gov.uk/files/documents/6801-air-quality-annual-status-report-2023/file">2023 Annual Status Report</a>.
+The two Temple Way differences look like they could be typing errors in the report (32.1 for 31.2,
+and 17.9 for 18.9), but that is not confirmed.</p>
+</section>
+
+<section>
+<h2>When each station was recording</h2>
+<p class="muted">Breaks are gaps of more than 24 hours.</p>
+<div class="timeline" id="timeline"></div>
+</section>
+
+<section class="muted">
+<p>Data: Bristol City Council and Defra, under the
+<a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>.
+These are not official compliance figures.</p>
+</section>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const charts = ["annual", "daily", "zone"].map((id) => echarts.init($(id), null, { renderer: "svg" }));
+const [annualChart, dailyChart, zoneChart] = charts;
+
+// Resolve a CSS colour variable for the current light or dark theme.
+function color(name) {
+  const probe = document.createElement("i");
+  probe.style.color = `var(--${name})`;
+  document.body.append(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value;
+}
+
+const element = (tag, text, parent) => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent?.append(node);
+  return node;
+};
+
+function table(target, headings, rows) {
+  const node = element("table", "");
+  const head = element("tr", "", node);
+  headings.forEach((heading) => element("th", heading, head));
+  rows.forEach((row) => {
+    const line = element("tr", "", node);
+    row.forEach((cell) => element("td", cell ?? "–", line));
+  });
+  $(target).replaceChildren(node);
+}
+
+function axis(extra = {}) {
+  return {
+    axisLine: { lineStyle: { color: color("quiet") } },
+    axisTick: { show: false },
+    axisLabel: { color: color("muted"), fontSize: 13 },
+    splitLine: { lineStyle: { color: color("line") } },
+    nameTextStyle: { color: color("muted"), fontSize: 13, align: "left" },
+    ...extra,
+  };
+}
+
+const tooltip = () => ({
+  backgroundColor: color("page"),
+  borderColor: color("quiet"),
+  textStyle: { color: color("ink") },
+  confine: true,
+});
+
+const base = () => ({ animation: false, textStyle: { fontFamily: "system-ui, sans-serif" } });
+
+function drawAnnual() {
+  const pollutant = data.pollutants.find((item) => item.code === $("pollutant").value);
+  const rows = data.annual.filter((row) => row.pollutant === pollutant.code);
+  const years = [...new Set(data.annual.map((row) => row.year))].sort();
+  const stations = [...new Set(rows.map((row) => row.station))];
+  const chosen = $("station").value;
+  const value = (station, year) =>
+    rows.find((row) => row.station === station && row.year === year)?.mean ?? null;
+  const limit = (level, name) => ({ yAxis: level, label: { formatter: `${name}: ${level}` } });
+
+  annualChart.setOption({
+    ...base(),
+    grid: { left: 40, right: 16, top: 40, bottom: 30 },
+    tooltip: { ...tooltip(), trigger: "item", formatter: (point) =>
+      `${point.seriesName}, ${point.name}<br><b>${point.value} µg/m³</b>` },
+    xAxis: axis({ type: "category", data: years.map(String), splitLine: { show: false } }),
+    yAxis: axis({ type: "value", name: "µg/m³", axisLine: { show: false },
+      max: ({ max }) => Math.ceil(Math.max(max, pollutant.uk) / 10 + 0.1) * 10 }),
+    series: stations.map((station) => {
+      const focus = station === chosen;
+      return {
+        name: station,
+        type: "line",
+        data: years.map((year) => value(station, year)),
+        z: focus ? 5 : 2,
+        symbol: "circle",
+        symbolSize: focus ? 9 : 7,
+        lineStyle: { width: 2, color: color(focus ? "blue" : "quiet") },
+        itemStyle: { color: color(focus ? "blue" : "quiet") },
+        label: { show: focus, color: color("ink"), fontSize: 13, position: "top" },
+      };
+    }).concat({
+      name: "limits",
+      type: "line",
+      data: [],
+      markLine: {
+        silent: true,
+        symbol: "none",
+        lineStyle: { color: color("ink"), type: "dashed" },
+        label: { position: "insideEndTop", color: color("ink"), fontSize: 13 },
+        data: [limit(pollutant.uk, "UK limit"), limit(pollutant.who, "WHO guideline")],
+      },
+    }),
+  }, true);
+
+  table("annual-table", ["Station", ...years],
+    stations.map((station) => [station, ...years.map((year) => value(station, year))]));
+}
+
+function drawDaily() {
+  const station = $("station").value;
+  $("daily-title").textContent = `A typical day at ${station}`;
+  const hours = [...Array(24).keys()];
+  const line = (weekend, name, tone) => ({
+    name,
+    type: "line",
+    showSymbol: false,
+    lineStyle: { width: 2, color: color(tone) },
+    itemStyle: { color: color(tone) },
+    data: hours.map((hour) => data.daily.find((row) =>
+      row.station === station && row.weekend === weekend && row.hour === hour)?.mean ?? null),
+  });
+  dailyChart.setOption({
+    ...base(),
+    grid: { left: 40, right: 16, top: 48, bottom: 30 },
+    legend: { right: 0, top: 0, icon: "roundRect", itemHeight: 4, textStyle: { color: color("ink"), fontSize: 14 } },
+    tooltip: { ...tooltip(), trigger: "axis" },
+    xAxis: axis({ type: "category", boundaryGap: false, splitLine: { show: false },
+      data: hours.map((hour) => `${String(hour).padStart(2, "0")}:00`) }),
+    yAxis: axis({ type: "value", name: "µg/m³", axisLine: { show: false } }),
+    series: [line(false, "Weekdays", "blue"), line(true, "Weekends", "orange")],
+  }, true);
+}
+
+function drawZone() {
+  const rows = [...data.zone].sort((a, b) => b.change - a.change);
+  zoneChart.setOption({
+    ...base(),
+    grid: { left: 10, right: 36, top: 8, bottom: 8, containLabel: true },
+    tooltip: { ...tooltip(), trigger: "item", formatter: ({ dataIndex }) =>
+      `${rows[dataIndex].station}<br>${rows[dataIndex].before} to <b>${rows[dataIndex].after} µg/m³</b>` },
+    xAxis: axis({ type: "value", show: false, min: -40 }),
+    yAxis: axis({ type: "category", data: rows.map((row) => row.station), axisLine: { show: false },
+      axisLabel: { color: color("ink"), fontSize: 13 } }),
+    series: [{
+      type: "bar",
+      barWidth: 18,
+      data: rows.map((row) => ({
+        value: row.change,
+        itemStyle: { color: color(row.change < 0 ? "blue" : "orange") },
+        label: { show: true, position: row.change < 0 ? "left" : "right", color: color("ink"), fontSize: 13,
+          formatter: `${row.change > 0 ? "+" : "−"}${Math.abs(row.change).toFixed(0)}%` },
+      })),
+    }],
+  }, true);
+}
+
+function drawTimeline() {
+  const start = Date.UTC(data.firstYear, 0, 1);
+  const end = Date.UTC(data.lastYear + 1, 0, 1);
+  const percent = (time) => `${(100 * (Date.parse(time) - start)) / (end - start)}%`;
+  data.coverage.forEach(({ station, periods }) => {
+    element("div", station, $("timeline"));
+    const track = element("div", "", $("timeline"));
+    track.className = "track";
+    periods.forEach(([from, to]) => {
+      const bar = element("span", "", track);
+      bar.style.left = percent(from);
+      bar.style.right = `calc(100% - ${percent(to)})`;
+      bar.title = `${station}: ${from.slice(0, 10)} to ${to.slice(0, 10)}`;
+    });
+  });
+  element("div", "", $("timeline"));
+  const years = element("div", "", $("timeline"));
+  years.className = "years";
+  for (let year = data.firstYear; year <= data.lastYear; year += 1) {
+    element("span", year, years).style.left = percent(`${year}-01-01T00:00:00Z`);
+  }
+}
+
+const drawCharts = () => { drawAnnual(); drawDaily(); drawZone(); };
+
+data.pollutants.forEach(({ code, label }) => $("pollutant").add(new Option(label, code)));
+function listStations() {
+  const chosen = $("station").value || "Colston Avenue";
+  const names = [...new Set(data.annual
+    .filter((row) => row.pollutant === $("pollutant").value && data.daily.some((day) => day.station === row.station))
+    .map((row) => row.station))];
+  $("station").replaceChildren(...names.map((name) => new Option(name)));
+  $("station").value = names.includes(chosen) ? chosen : names[0];
+}
+
+$("period").textContent = data.period;
+data.facts.forEach(({ value, label }) => {
+  const fact = element("div", "", $("facts"));
+  element("dt", label, fact);
+  element("dd", value, fact);
+});
+$("check").textContent = data.check;
+table("check-table", ["Differences", "Year", "Published", "Here"], data.differences);
+
+$("pollutant").addEventListener("change", () => { listStations(); drawCharts(); });
+$("station").addEventListener("change", drawCharts);
+addEventListener("resize", () => charts.forEach((chart) => chart.resize()));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCharts);
+
+listStations();
+drawCharts();
+drawTimeline();
+</script>
+</body>
+</html>

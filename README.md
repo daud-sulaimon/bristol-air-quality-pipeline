@@ -2,11 +2,14 @@
 
 [![CI](https://github.com/daud-sulaimon/bristol-air-quality-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/daud-sulaimon/bristol-air-quality-pipeline/actions/workflows/ci.yml)
 
-Turns Bristol City Council's hourly air quality readings into tested tables that answer questions
-such as *which streets break the legal limit?* and *which sensors have gone quiet?*
+**Is Bristol's air getting cleaner?** This pipeline turns 520,833 hourly readings from the council's
+monitoring stations into tables that can answer that, and checks its answers against the council's own
+published figures. It reproduces 50 of 54 official yearly averages exactly, and the other four to
+within 1 µg/m³.
 
-It loads a historic export of 520,833 readings from 10 stations (2015 to 2023), and collects new
-readings every hour from the council's live service.
+It can also collect new readings every hour from the council's live service.
+
+**[Open the dashboard](https://daud-sulaimon.github.io/bristol-air-quality-pipeline/)**
 
 **Python · PostgreSQL · dbt · Airflow · Docker · GitHub Actions**
 
@@ -16,6 +19,9 @@ readings every hour from the council's live service.
 
 - **Colston Avenue exceeded the UK limit for NO2 in every full year it was measured**, 2019 to
   2022. Even in 2020, with traffic cut by lockdowns, it averaged 45 µg/m³ against a limit of 40.
+- **NO2 fell at 7 of 8 stations after the Clean Air Zone began** in November 2022, by 3% to 28%,
+  comparing each hour with the same hour 52 weeks earlier. That shows what changed, not why: weather
+  also differs between years.
 - **Every station exceeded the WHO's NO2 guideline in every year** with enough data to judge.
 - **Two stations stopped in the same hour**, on 25 May 2023. The same day, the export starts
   repeating rows and losing station IDs, which points to a change in the feed rather than two
@@ -40,9 +46,9 @@ make airflow   # or run it hourly, at http://localhost:8080 (the login is printe
 The demo month is May 2023, which includes the day the feed changed. One month is too short for
 annual averages, so `mart_annual_compliance` marks those rows as not having enough data.
 
-For the full history, download the continuous data from
-[Open Data Bristol](https://opendata.bristol.gov.uk/), put it in `data/` and run
-`make load FILE=data/your-file.csv`. It needs the same columns as the sample.
+To load a longer export, put it in `data/` and run `make load FILE=data/your-file.csv`. It needs the
+same columns as the sample. With 2015 to 2023 loaded, `python scripts/build_dashboard.py` rebuilds the
+dashboard.
 
 ## How it works
 
@@ -63,14 +69,17 @@ flowchart LR
    that appears more than once. Nothing is deleted from `raw`.
 3. **Model.** Readings become one row per station, hour and pollutant: about 2 million rows, updated
    incrementally.
-4. **Check.** Every build runs 22 tests. One confirms that each raw row was used, replaced or
-   rejected. Another confirms that the incremental table matches what a full rebuild would give.
+4. **Check.** Every build runs 24 tests. They confirm that each raw row was used, replaced or rejected,
+   that the incremental table matches what a full rebuild would give, and that yearly averages agree
+   with the council's report.
 
 | Table | What it answers |
 |---|---|
 | `fct_measurements` | Every measurement, in UTC and UK time, with a quality flag |
 | `dim_stations` | Where each station is, and is it still reporting? |
 | `mart_annual_compliance` | Which stations exceed the UK limit or the WHO guideline? |
+| `mart_council_comparison` | Do our averages match the official ones? |
+| `mart_clean_air_zone` | How did NO2 change once the Clean Air Zone began? |
 | `mart_hourly_profile` | How does pollution change through the day? |
 | `mart_station_gaps` | When did stations go quiet, and for how long? |
 | `mart_load_quality` | What happened to every row in each load? |
@@ -117,5 +126,6 @@ CI runs the same checks, builds the models twice from the sample, and tests the 
 ## Credits
 
 Data from [Bristol City Council](https://opendata.bristol.gov.uk/), including readings from Defra's
-national network. The code is available under the [MIT licence](LICENSE), which does not cover the
-data. This project grew out of coursework for a data management module.
+national network, used under the
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+The code is available under the [MIT licence](LICENSE). This project grew out of coursework for a data management module.

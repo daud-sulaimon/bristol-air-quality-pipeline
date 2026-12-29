@@ -23,3 +23,11 @@ seeds:
     columns:
       - name: pollutant_code
         data_tests: [unique, not_null]
+  - name: council_annual_means
+    description: >
+      Annual means published by Bristol City Council, used to check our own. From tables A.3, A.6
+      and A.8 of the 2023 Air Quality Annual Status Report:
+      https://www.bristol.gov.uk/files/documents/6801-air-quality-annual-status-report-2023/file
+    config:
+      column_types:
+        published_mean: numeric

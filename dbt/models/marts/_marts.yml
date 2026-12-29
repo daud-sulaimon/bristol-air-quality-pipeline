@@ -36,6 +36,14 @@ models:
   - name: mart_annual_compliance
     description: Annual means against UK limits and WHO guidelines, by station.
 
+  - name: mart_council_comparison
+    description: Our annual means next to the ones the council published.
+
+  - name: mart_clean_air_zone
+    description: >
+      NO2 before and after the Clean Air Zone began on 28 November 2022. Each hour is paired with
+      the same hour 364 days earlier, so both sides have the same season, weekday and time of day.
+
   - name: mart_hourly_profile
     description: The average weekday and weekend by hour of the day.
 
@@ -49,6 +57,22 @@ models:
         data_tests: [unique, not_null]
 
 unit_tests:
+  - name: clean_air_zone_only_compares_hours_present_in_both_years
+    model: mart_clean_air_zone
+    given:
+      - input: ref('stations')
+        rows:
+          - {station_id: 501, station_name: Colston Avenue}
+      - input: ref('fct_measurements')
+        rows:
+          - {station_id: 501, pollutant_code: no2, measured_at: "2022-12-05 08:00+00", value: 30}
+          - {station_id: 501, pollutant_code: no2, measured_at: "2021-12-06 08:00+00", value: 40}
+          - {station_id: 501, pollutant_code: no2, measured_at: "2022-12-05 09:00+00", value: 999}
+          - {station_id: 501, pollutant_code: nox, measured_at: "2022-12-05 08:00+00", value: 999}
+    expect:
+      rows:
+        - {station_name: Colston Avenue, mean_before: 40, mean_after: 30, percent_change: -25, paired_hours: 1}
+
   - name: summer_readings_use_local_time_and_are_flagged
     model: fct_measurements
     overrides:
