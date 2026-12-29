@@ -1,0 +1,8 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    description: Written by the bristol-air command. Rows are never changed or removed.
+    tables:
+      - name: readings
+      - name: load_batches

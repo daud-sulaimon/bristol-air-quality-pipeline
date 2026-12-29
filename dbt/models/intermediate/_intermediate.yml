@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: int_readings_ranked
+    description: Usable readings, where version_rank = 1 is the copy to keep for each station-hour.
+
+unit_tests:
+  - name: latest_copy_of_a_reading_wins
+    model: int_readings_ranked
+    given:
+      - input: ref('stg_readings')
+        rows:
+          - {row_hash: first, batch_id: 1, source_object_id: 10, station_id: 215, measured_at: "2023-05-25 15:00+00", rh: null}
+          - {row_hash: refilled, batch_id: 1, source_object_id: 11, station_id: 215, measured_at: "2023-05-25 15:00+00", rh: 27}
+          - {row_hash: old_batch, batch_id: 1, source_object_id: 99, station_id: 501, measured_at: "2023-05-25 15:00+00", rh: 1}
+          - {row_hash: new_batch, batch_id: 2, source_object_id: null, station_id: 501, measured_at: "2023-05-25 15:00+00", rh: 2}
+    expect:
+      rows:
+        - {row_hash: refilled, version_rank: 1}
+        - {row_hash: first, version_rank: 2}
+        - {row_hash: new_batch, version_rank: 1}
+        - {row_hash: old_batch, version_rank: 2}

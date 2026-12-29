@@ -1,0 +1,74 @@
+version: 2
+models:
+  - name: fct_measurements
+    description: One row per station, hour and pollutant. A unique index enforces this.
+    columns:
+      - name: station_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stations'), field: station_id}
+      - name: measured_at
+        description: UTC.
+        data_tests: [not_null]
+      - name: measured_at_local
+        description: UK clock time. Use this for anything about time of day.
+      - name: pollutant_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('pollutants'), field: pollutant_code}
+      - name: value
+        description: Micrograms per cubic metre, except the weather measurements.
+        data_tests: [not_null]
+      - name: quality_flag
+        description: Suspicious values are flagged, not removed. See docs/data-quality.md.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [ok, negative, nox_mismatch, pm_mismatch]}
+
+  - name: dim_stations
+    description: Stations, with the period they cover and whether they are still reporting.
+    columns:
+      - name: station_id
+        data_tests: [unique, not_null]
+
+  - name: mart_annual_compliance
+    description: Annual means against UK limits and WHO guidelines, by station.
+
+  - name: mart_hourly_profile
+    description: The average weekday and weekend by hour of the day.
+
+  - name: mart_station_gaps
+    description: When each station stopped reporting, and for how long.
+
+  - name: mart_load_quality
+    description: Row accounting for each load.
+    columns:
+      - name: batch_id
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: summer_readings_use_local_time_and_are_flagged
+    model: fct_measurements
+    overrides:
+      macros: {is_incremental: false}
+    given:
+      - input: ref('int_readings_ranked')
+        rows:
+          - {station_id: 501, measured_at: "2022-07-01 07:00+00", nox: 50, no2: 27.005, "no": 15, version_rank: 1, batch_id: 1}
+          - {station_id: 501, measured_at: "2022-01-01 08:00+00", nox: 90, no2: 20, "no": 10, version_rank: 1, batch_id: 1}
+          - {station_id: 452, measured_at: "2022-01-01 08:00+00", pm10: 5, pm2_5: 8, temperature: -3, vpm10: -1, version_rank: 1, batch_id: 1}
+          - {station_id: 452, measured_at: "2022-01-01 08:00+00", pm10: 99, version_rank: 2, batch_id: 1}
+    expect:
+      rows:
+        - {station_id: 501, measured_at_local: "2022-07-01 08:00", pollutant_code: nox, value: 50, quality_flag: ok}
+        - {station_id: 501, measured_at_local: "2022-07-01 08:00", pollutant_code: no2, value: 27.005, quality_flag: ok}
+        - {station_id: 501, measured_at_local: "2022-07-01 08:00", pollutant_code: "no", value: 15, quality_flag: ok}
+        - {station_id: 501, measured_at_local: "2022-01-01 08:00", pollutant_code: nox, value: 90, quality_flag: nox_mismatch}
+        - {station_id: 501, measured_at_local: "2022-01-01 08:00", pollutant_code: no2, value: 20, quality_flag: nox_mismatch}
+        - {station_id: 501, measured_at_local: "2022-01-01 08:00", pollutant_code: "no", value: 10, quality_flag: nox_mismatch}
+        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: pm10, value: 5, quality_flag: pm_mismatch}
+        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: pm2_5, value: 8, quality_flag: pm_mismatch}
+        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: temperature, value: -3, quality_flag: ok}
+        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: vpm10, value: -1, quality_flag: negative}

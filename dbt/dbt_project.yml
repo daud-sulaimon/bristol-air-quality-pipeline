@@ -1,0 +1,29 @@
+name: bristol_air
+version: 1.0.0
+config-version: 2
+profile: bristol_air
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Longest gap between readings that we treat as normal.
+  gap_threshold_hours: 24
+  # Below this share of valid hours, an annual mean is not compared with legal limits.
+  min_annual_capture: 0.75
+
+seeds:
+  bristol_air:
+    +schema: reference
+
+models:
+  bristol_air:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

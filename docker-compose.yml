@@ -1,0 +1,45 @@
+x-database: &database
+  PGHOST: postgres
+  PGPORT: 5432
+  PGUSER: ${PGUSER:-airquality}
+  PGPASSWORD: ${PGPASSWORD:-airquality}
+  PGDATABASE: ${PGDATABASE:-airquality}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${PGUSER:-airquality}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-airquality}
+      POSTGRES_DB: ${PGDATABASE:-airquality}
+    ports: ["127.0.0.1:${PGPORT:-5432}:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      # Over TCP: while Postgres is still setting itself up it only answers on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      retries: 30
+
+  # Run a single command: docker compose run --rm pipeline bristol-air load-live
+  pipeline:
+    build: {context: ., target: pipeline}
+    profiles: [tools]
+    environment: *database
+    volumes: ["./data:/app/data:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # All of Airflow in one container, which suits a laptop but not production.
+  airflow:
+    build: {context: ., target: airflow}
+    profiles: [airflow]
+    command: standalone
+    environment: *database
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: [airflow-data:/opt/airflow/logs]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+volumes:
+  postgres-data:
+  airflow-data:

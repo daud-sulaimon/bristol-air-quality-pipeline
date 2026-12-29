@@ -1,0 +1,10 @@
+.git
+.env
+.venv
+data
+docs
+tests
+**/__pycache__
+**/*.egg-info
+dbt/target
+dbt/logs

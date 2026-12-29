@@ -1,0 +1,12 @@
+version: 2
+models:
+  - name: stg_readings
+    description: Every raw reading, flagged if it has no station or no time.
+    columns:
+      - name: row_hash
+        data_tests: [unique, not_null]
+      - name: station_id
+        description: A failure here means a new station needs adding to the stations seed.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stations'), field: station_id}

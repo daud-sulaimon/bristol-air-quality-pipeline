@@ -1,0 +1,25 @@
+version: 2
+seeds:
+  - name: stations
+    description: >
+      Monitoring stations. Site type and coordinates come from the council's live service, which
+      no longer lists the two stations that closed after 2015.
+    config:
+      column_types:
+        station_id: integer
+        latitude: numeric(9,6)
+        longitude: numeric(9,6)
+    columns:
+      - name: station_id
+        data_tests: [unique, not_null]
+  - name: pollutants
+    description: >
+      What each measurement means, with the UK annual mean limit and the WHO 2021 guideline
+      in micrograms per cubic metre.
+    config:
+      column_types:
+        uk_annual_limit: numeric
+        who_annual_guideline: numeric
+    columns:
+      - name: pollutant_code
+        data_tests: [unique, not_null]
