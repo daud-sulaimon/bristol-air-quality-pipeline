@@ -17,30 +17,36 @@ with_capture as (
         *,
         valid_hours / (24.0 * (make_date(year + 1, 1, 1) - make_date(year, 1, 1))) as data_capture
     from annual
+),
+
+judged as (
+    select
+        *,
+        data_capture >= {{ var('min_annual_capture') }} as has_enough_data,
+        data_capture >= {{ var('min_annual_capture') }}
+            and flagged_share <= {{ var('max_flagged_share') }} as is_reliable
+    from with_capture
 )
 
 select
     stations.station_name,
-    with_capture.station_id,
-    with_capture.pollutant_code,
-    with_capture.year,
-    round(with_capture.annual_mean::numeric, 1) as annual_mean,
-    with_capture.valid_hours,
-    round(with_capture.data_capture, 3) as data_capture,
-    round(with_capture.flagged_share, 3) as flagged_share,
-    with_capture.data_capture >= {{ var('min_annual_capture') }} as has_enough_data,
+    judged.station_id,
+    judged.pollutant_code,
+    judged.year,
+    round(judged.annual_mean::numeric, 1) as annual_mean,
+    judged.valid_hours,
+    round(judged.data_capture, 3) as data_capture,
+    round(judged.flagged_share, 3) as flagged_share,
+    judged.has_enough_data,
+    judged.is_reliable,
     pollutants.uk_annual_limit,
     pollutants.who_annual_guideline,
-    -- Null, not false, when there is too little data to say.
-    case
-        when with_capture.data_capture >= {{ var('min_annual_capture') }}
-            then with_capture.annual_mean > pollutants.uk_annual_limit
-    end as exceeds_uk_limit,
-    case
-        when with_capture.data_capture >= {{ var('min_annual_capture') }}
-            then with_capture.annual_mean > pollutants.who_annual_guideline
-    end as exceeds_who_guideline
-from with_capture
+    -- Null, not false, when the year cannot be judged.
+    case when judged.is_reliable then judged.annual_mean > pollutants.uk_annual_limit end
+        as exceeds_uk_limit,
+    case when judged.is_reliable then judged.annual_mean > pollutants.who_annual_guideline end
+        as exceeds_who_guideline
+from judged
 inner join {{ ref('stations') }} as stations using (station_id)
 inner join {{ ref('pollutants') }} as pollutants using (pollutant_code)
 where pollutants.uk_annual_limit is not null

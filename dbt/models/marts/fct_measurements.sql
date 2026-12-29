@@ -36,8 +36,7 @@ select
         -- PM2.5 is part of PM10, so it cannot be larger.
         when measurement.pollutant_code in ('pm10', 'pm2_5') and readings.pm2_5 > readings.pm10
             then 'pm_mismatch'
-        when measurement.pollutant_code <> 'temperature' and measurement.value < 0
-            then 'negative'
+        when measurement.value < 0 then 'negative'
         else 'ok'
     end as quality_flag,
     readings.batch_id

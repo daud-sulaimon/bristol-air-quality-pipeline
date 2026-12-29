@@ -19,30 +19,39 @@ def collect(conn) -> dict:
     pollutants = query("""
         select pollutant_code as code, uk_annual_limit::float as uk,
             who_annual_guideline::float as who
-        from reference.pollutants where uk_annual_limit is not null
+        from reference.pollutants where pollutant_code in ('no2', 'pm2_5')
         order by pollutant_code
     """)
-    labels = {"no2": "NO2", "pm10": "PM10", "pm2_5": "PM2.5"}
+    labels = {"no2": "NO2", "pm2_5": "PM2.5"}
     for pollutant in pollutants:
         pollutant["label"] = labels[pollutant["code"]]
 
     annual = query("""
         select station_name as station, pollutant_code as pollutant, year,
             annual_mean::float as mean
-        from marts.mart_annual_compliance where has_enough_data
+        from marts.mart_annual_compliance
+        where is_reliable and pollutant_code in ('no2', 'pm2_5')
         order by station_name, year
     """)
     daily = query("""
         select station_name as station, is_weekend as weekend, local_hour as hour,
             round(mean_value::numeric, 1)::float as mean
-        from marts.mart_hourly_profile where pollutant_code = 'no2' and year = 2022
+        from marts.mart_hourly_profile where pollutant_code = 'no2' and year = 2025
         order by station_name, is_weekend, local_hour
     """)
     zone = query("""
-        select station_name as station, round(mean_before::numeric, 1)::float as before,
+        select station_name as station, year_of_zone as year,
+            round(mean_before::numeric, 1)::float as before,
             round(mean_after::numeric, 1)::float as after,
             round(percent_change::numeric, 1)::float as change
         from marts.mart_clean_air_zone
+    """)
+    fault = query("""
+        select year, round(recorded_no2::numeric, 1)::float as recorded,
+            round(implied_no2::numeric, 1)::float as implied
+        from marts.mart_nox_consistency
+        where station_name = 'Brislington Depot' and year between 2002 and 2025
+        order by year
     """)
     comparison = query("""
         select station_name, pollutant_code, year, published_mean::float as published,
@@ -78,17 +87,18 @@ def collect(conn) -> dict:
         from marts.dim_stations
     """)
     exact = len(comparison) - len(differences)
-    improved = sum(row["change"] < 0 for row in zone)
+    third_year = [row for row in zone if row["year"] == 3]
+    improved = sum(row["change"] < 0 for row in third_year)
     colston = next(
         row["mean"]
         for row in annual
-        if (row["station"], row["pollutant"], row["year"]) == ("Colston Avenue", "no2", 2022)
+        if (row["station"], row["pollutant"], row["year"]) == ("Colston Avenue", "no2", 2025)
     )
 
     return {
-        "period": f"{totals['first']:%B %Y} to {totals['last']:%B %Y}",
+        "period": f"{totals['first'].year} to 2025",
         "firstYear": totals["first"].year,
-        "lastYear": totals["last"].year,
+        "lastYear": 2025,
         "facts": [
             {"value": f"{totals['readings']:,}", "label": "hourly records processed"},
             {
@@ -96,19 +106,19 @@ def collect(conn) -> dict:
                 "label": "official yearly averages reproduced exactly",
             },
             {
-                "value": f"{improved} of {len(zone)}",
-                "label": "stations with less NO2 after the Clean Air Zone began",
+                "value": f"{improved} of {len(third_year)}",
+                "label": "stations with less NO2 three years into the Clean Air Zone",
             },
             {
                 "value": f"{colston:.0f} µg/m³",
-                "label": "NO2 at Colston Avenue in 2022. The limit is 40",
+                "label": "NO2 at Colston Avenue in 2025. The limit is 40",
             },
         ],
         "check": (
             f"The council publishes its own yearly averages. Of the {len(comparison)} that can be"
             f" compared, this pipeline reproduces {exact} exactly. The rest are within"
             f" {max(abs(row['difference']) for row in differences):.1f} µg/m³. The pipeline repeats"
-            " this check every time it runs, and stops if a figure moves further away than that."
+            " this check every time it runs, and fails if any figure is more than 1 µg/m³ out."
         ),
         "differences": [
             [
@@ -123,6 +133,7 @@ def collect(conn) -> dict:
         "annual": annual,
         "daily": daily,
         "zone": zone,
+        "fault": fault,
         "coverage": coverage,
     }
 

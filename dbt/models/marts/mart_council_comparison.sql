@@ -9,3 +9,4 @@ select
 from {{ ref('council_annual_means') }} as published
 inner join {{ ref('mart_annual_compliance') }} as ours
     using (station_id, pollutant_code, year)
+where ours.has_enough_data

@@ -1,11 +1,19 @@
-station_id,station_name,site_type,latitude,longitude
-203,Brislington Depot,Urban Background,51.441746,-2.559957
-206,Rupert Street,,,
-215,Parson Street School,Urban Traffic,51.432674,-2.604960
-270,Wells Road,Urban Traffic,51.427862,-2.563742
-375,Newfoundland Road Police Station,,,
-452,AURN St Pauls,Urban Background,51.462828,-2.584542
-463,Fishponds Road,Urban Traffic,51.478043,-2.535231
-500,Temple Way,Urban Traffic,51.457948,-2.583991
-501,Colston Avenue,Urban Traffic,51.455268,-2.596651
-672,Marlborough Street,Urban Traffic,51.459140,-2.595434
+station_id,station_name,easting,northing
+203,Brislington Depot,361178,171566
+206,Rupert Street,358667,173108
+209,IKEA M32,361059,175297
+213,Old Market,359555,173166
+215,Parson Street School,358042,170582
+228,Temple Meads Station,359480,172373
+270,Wells Road,360903,170024
+271,Trailer Portway P&R,352275,177008
+375,Newfoundland Road Police Station,359645,173683
+395,Shiner's Garage,361000,173352
+447,Bath Road,360385,171660
+452,AURN St Pauls,359488,173924
+459,Cheltenham Road / Station Road,358925,174608
+463,Fishponds Road,362926,175590
+481,CREATE Centre Roof,356838,172209
+500,Temple Way,359522,173381
+501,Colston Avenue,358640,173090
+672,Marlborough Street,358728,173520

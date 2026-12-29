@@ -1,14 +1,20 @@
 RUN = docker compose run --rm pipeline
-SAMPLE = data/sample/bristol_may_2023.csv.gz
+HISTORY_URL = https://maps.bristol.gov.uk/opendata/ContinuousAirQuality1993-2025.zip
+SAMPLE = data/sample/bristol_winter_2024_25.zip
 
-.PHONY: demo load live build airflow psql test down
+.PHONY: demo history load live build airflow psql test down
 
 demo:  ## Load the sample data and build every model
 	docker compose build pipeline
 	$(RUN) bristol-air load-csv $(SAMPLE)
 	$(RUN) dbt build
 
-load:  ## Load your own export: make load FILE=data/readings.csv
+history:  ## Download and load the full official history, then build
+	curl --fail --location --output data/history.zip $(HISTORY_URL)
+	$(MAKE) load FILE=data/history.zip
+	$(MAKE) build
+
+load:  ## Load another history file: make load FILE=data/readings.zip
 	$(RUN) bristol-air load-csv $(FILE)
 
 live:  ## Fetch the latest hour from the council

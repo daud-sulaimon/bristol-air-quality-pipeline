@@ -4,18 +4,25 @@ models:
     description: Usable readings, where version_rank = 1 is the copy to keep for each station-hour.
 
 unit_tests:
-  - name: latest_copy_of_a_reading_wins
+  - name: best_version_of_a_reading_wins
     model: int_readings_ranked
     given:
       - input: ref('stg_readings')
         rows:
-          - {row_hash: first, batch_id: 1, source_object_id: 10, station_id: 215, measured_at: "2023-05-25 15:00+00", rh: null}
-          - {row_hash: refilled, batch_id: 1, source_object_id: 11, station_id: 215, measured_at: "2023-05-25 15:00+00", rh: 27}
-          - {row_hash: old_batch, batch_id: 1, source_object_id: 99, station_id: 501, measured_at: "2023-05-25 15:00+00", rh: 1}
-          - {row_hash: new_batch, batch_id: 2, source_object_id: null, station_id: 501, measured_at: "2023-05-25 15:00+00", rh: 2}
+          # Within one file, a row with values beats an empty one.
+          - {row_hash: empty, source: council_history, batch_id: 1, station_id: 452, measured_at: "2025-01-01 00:00+00"}
+          - {row_hash: filled, source: council_history, batch_id: 1, station_id: 452, measured_at: "2025-01-01 00:00+00", no2: 50}
+          # A corrected live reading beats the earlier one.
+          - {row_hash: live_old, source: live_api, batch_id: 2, station_id: 501, measured_at: "2026-01-01 00:00+00", no2: 40, nox: 80}
+          - {row_hash: live_new, source: live_api, batch_id: 3, station_id: 501, measured_at: "2026-01-01 00:00+00", no2: 41}
+          # The checked history beats live readings, even ones loaded after it.
+          - {row_hash: history, source: council_history, batch_id: 1, station_id: 203, measured_at: "2025-06-01 00:00+00", no2: 10}
+          - {row_hash: live_late, source: live_api, batch_id: 4, station_id: 203, measured_at: "2025-06-01 00:00+00", no2: 12}
     expect:
       rows:
-        - {row_hash: refilled, version_rank: 1}
-        - {row_hash: first, version_rank: 2}
-        - {row_hash: new_batch, version_rank: 1}
-        - {row_hash: old_batch, version_rank: 2}
+        - {row_hash: filled, version_rank: 1}
+        - {row_hash: empty, version_rank: 2}
+        - {row_hash: live_new, version_rank: 1}
+        - {row_hash: live_old, version_rank: 2}
+        - {row_hash: history, version_rank: 1}
+        - {row_hash: live_late, version_rank: 2}

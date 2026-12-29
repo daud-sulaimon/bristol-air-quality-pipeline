@@ -19,7 +19,7 @@ models:
           - relationships:
               arguments: {to: ref('pollutants'), field: pollutant_code}
       - name: value
-        description: Micrograms per cubic metre, except the weather measurements.
+        description: Micrograms per cubic metre.
         data_tests: [not_null]
       - name: quality_flag
         description: Suspicious values are flagged, not removed. See docs/data-quality.md.
@@ -36,13 +36,16 @@ models:
   - name: mart_annual_compliance
     description: Annual means against UK limits and WHO guidelines, by station.
 
+  - name: mart_nox_consistency
+    description: Whether NO, NO2 and NOx agree with each other, by station and year.
+
   - name: mart_council_comparison
     description: Our annual means next to the ones the council published.
 
   - name: mart_clean_air_zone
     description: >
-      NO2 before and after the Clean Air Zone began on 28 November 2022. Each hour is paired with
-      the same hour 364 days earlier, so both sides have the same season, weekday and time of day.
+      NO2 in each year since the Clean Air Zone began on 28 November 2022, against the year before.
+      Hours are paired in steps of 364 days, so both sides have the same season, weekday and time.
 
   - name: mart_hourly_profile
     description: The average weekday and weekend by hour of the day.
@@ -59,19 +62,23 @@ models:
 unit_tests:
   - name: clean_air_zone_only_compares_hours_present_in_both_years
     model: mart_clean_air_zone
+    overrides:
+      vars: {min_annual_capture: 0}
     given:
       - input: ref('stations')
         rows:
           - {station_id: 501, station_name: Colston Avenue}
       - input: ref('fct_measurements')
         rows:
-          - {station_id: 501, pollutant_code: no2, measured_at: "2022-12-05 08:00+00", value: 30}
           - {station_id: 501, pollutant_code: no2, measured_at: "2021-12-06 08:00+00", value: 40}
+          - {station_id: 501, pollutant_code: no2, measured_at: "2022-12-05 08:00+00", value: 30}
+          - {station_id: 501, pollutant_code: no2, measured_at: "2023-12-04 08:00+00", value: 20}
           - {station_id: 501, pollutant_code: no2, measured_at: "2022-12-05 09:00+00", value: 999}
           - {station_id: 501, pollutant_code: nox, measured_at: "2022-12-05 08:00+00", value: 999}
     expect:
       rows:
-        - {station_name: Colston Avenue, mean_before: 40, mean_after: 30, percent_change: -25, paired_hours: 1}
+        - {station_name: Colston Avenue, year_of_zone: 1, mean_before: 40, mean_after: 30, percent_change: -25, paired_hours: 1}
+        - {station_name: Colston Avenue, year_of_zone: 2, mean_before: 40, mean_after: 20, percent_change: -50, paired_hours: 1}
 
   - name: summer_readings_use_local_time_and_are_flagged
     model: fct_measurements
@@ -82,7 +89,7 @@ unit_tests:
         rows:
           - {station_id: 501, measured_at: "2022-07-01 07:00+00", nox: 50, no2: 27.005, "no": 15, version_rank: 1, batch_id: 1}
           - {station_id: 501, measured_at: "2022-01-01 08:00+00", nox: 90, no2: 20, "no": 10, version_rank: 1, batch_id: 1}
-          - {station_id: 452, measured_at: "2022-01-01 08:00+00", pm10: 5, pm2_5: 8, temperature: -3, vpm10: -1, version_rank: 1, batch_id: 1}
+          - {station_id: 452, measured_at: "2022-01-01 08:00+00", pm10: 5, pm2_5: 8, o3: -1, version_rank: 1, batch_id: 1}
           - {station_id: 452, measured_at: "2022-01-01 08:00+00", pm10: 99, version_rank: 2, batch_id: 1}
     expect:
       rows:
@@ -94,5 +101,4 @@ unit_tests:
         - {station_id: 501, measured_at_local: "2022-01-01 08:00", pollutant_code: "no", value: 10, quality_flag: nox_mismatch}
         - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: pm10, value: 5, quality_flag: pm_mismatch}
         - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: pm2_5, value: 8, quality_flag: pm_mismatch}
-        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: temperature, value: -3, quality_flag: ok}
-        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: vpm10, value: -1, quality_flag: negative}
+        - {station_id: 452, measured_at_local: "2022-01-01 08:00", pollutant_code: o3, value: -1, quality_flag: negative}

@@ -3,7 +3,6 @@ select
     row_hash,
     batch_id,
     source,
-    source_object_id,
     station_id,
     measured_at,
     {% for column in measurement_columns() %}

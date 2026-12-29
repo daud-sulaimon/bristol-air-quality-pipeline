@@ -8,7 +8,7 @@ from bristol_air import live, load
 def main() -> None:
     parser = argparse.ArgumentParser(prog="bristol-air", description="Load air quality readings")
     commands = parser.add_subparsers(dest="command", required=True)
-    csv_command = commands.add_parser("load-csv", help="load a historic CSV export")
+    csv_command = commands.add_parser("load-csv", help="load the council's history file")
     csv_command.add_argument("path", type=Path)
     csv_command.add_argument(
         "--force", action="store_true", help="load even if this exact file was loaded before"

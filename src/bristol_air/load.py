@@ -5,10 +5,12 @@ insert only rows whose hash is new. Running a load twice therefore changes nothi
 """
 
 import csv
-import gzip
 import hashlib
+import io
 import logging
+import zipfile
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 from importlib import resources
 from pathlib import Path
 
@@ -17,37 +19,30 @@ from psycopg import sql
 
 log = logging.getLogger(__name__)
 
-MEASUREMENTS = (
-    "nox", "no2", "no", "pm10", "pm2_5", "nvpm10", "nvpm2_5", "vpm10", "vpm2_5",
-    "o3", "temperature", "rh", "co", "so2", "pressure",
-)  # fmt: skip
+MEASUREMENTS = ("nox", "no2", "no", "pm10", "pm2_5", "o3")
 
-# Column names in the council's CSV export -> names used in the database.
+# Column names in the council's history file -> names used in the database.
 CSV_COLUMNS = {
-    "Date_Time": "measured_at",
-    "Site_ID": "station_id",
-    "NOx": "nox",
-    "NO2": "no2",
+    "SITE_ID": "station_id",
+    "LOCATION": "location",
+    "EASTING": "easting",
+    "NORTHING": "northing",
+    "DATE_TIME": "measured_at",
     "NO": "no",
-    "PM10": "pm10",
+    "NOX": "nox",
+    "NO2": "no2",
     "PM2_5": "pm2_5",
-    "NVPM10": "nvpm10",
-    "NVPM2_5": "nvpm2_5",
-    "VPM10": "vpm10",
-    "VPM2_5": "vpm2_5",
-    "O3": "o3",
-    "Temperature": "temperature",
-    "RH": "rh",
-    "CO": "co",
-    "SO2": "so2",
-    "Pressure": "pressure",
-    "ObjectId": "unused_object_id",  # empty in every row of the export
-    "ObjectId2": "source_object_id",
+    "PM10": "pm10",
 }
+# Station details, repeated on every row. The stations seed holds them once.
+UNUSED_COLUMNS = ("location", "easting", "northing")
+
+# Notes the council's instruments and staff leave where a number should be. Any other text is
+# unexpected, and stops the load.
+NO_VALUE = ("No data", "NoData", "InVld", "RS232")
 
 COLUMN_TYPES = {
-    "source_object_id": "bigint",
-    "station_id": "numeric::integer",  # the export writes station 501 as "501.0"
+    "station_id": "integer",
     "measured_at": "timestamptz",
     **dict.fromkeys(MEASUREMENTS, "double precision"),
 }
@@ -61,8 +56,9 @@ class SchemaError(ValueError):
 
 def connect() -> psycopg.Connection:
     """Connect using the standard PGHOST, PGUSER, PGPASSWORD... environment variables."""
-    # UTC matters: it decides how timestamps without an offset are read, and how they are hashed.
-    return psycopg.connect(options="-c timezone=UTC", autocommit=True)
+    # The history file writes UTC times as day/month/year with no offset. These settings also decide
+    # how timestamps are hashed, so changing them would make every row look new.
+    return psycopg.connect(options="-c timezone=UTC -c datestyle=ISO,DMY", autocommit=True)
 
 
 def init_db(conn: psycopg.Connection) -> None:
@@ -70,7 +66,7 @@ def init_db(conn: psycopg.Connection) -> None:
 
 
 def load_csv(conn: psycopg.Connection, path: Path, force: bool = False) -> int:
-    """Load a CSV export (.csv or .csv.gz). Returns the number of new rows."""
+    """Load the council's history file (.csv, or a .zip holding one). Returns the new rows."""
     content_hash = _file_hash(path)
     if not force and _already_loaded(conn, content_hash):
         log.info("%s is already loaded, skipping", path.name)
@@ -86,7 +82,7 @@ def load_csv(conn: psycopg.Connection, path: Path, force: bool = False) -> int:
             while chunk := file.read(1 << 20):
                 copy.write(chunk)
 
-    return _load(conn, "historic_csv", path.name, content_hash, copy_file)
+    return _load(conn, "council_history", path.name, content_hash, copy_file)
 
 
 def load_records(conn: psycopg.Connection, records: Iterable[dict], source_name: str) -> int:
@@ -148,13 +144,17 @@ def _load(
 
 
 def _create_incoming() -> str:
-    columns = ", ".join(f'"{name}" text' for name in (*COLUMN_TYPES, "unused_object_id"))
+    columns = ", ".join(f'"{name}" text' for name in (*COLUMN_TYPES, *UNUSED_COLUMNS))
     return f"create temporary table incoming ({columns}) on commit drop"
 
 
 def _insert_new_rows() -> str:
     names = ", ".join(f'"{name}"' for name in COLUMN_TYPES)
-    casts = ", ".join(f'"{name}"::{kind} as "{name}"' for name, kind in COLUMN_TYPES.items())
+    no_value = ", ".join(f"'{note}'" for note in NO_VALUE)
+    casts = ", ".join(
+        f'(case when "{name}" not in ({no_value}) then "{name}" end)::{kind} as "{name}"'
+        for name, kind in COLUMN_TYPES.items()
+    )
     return f"""
         insert into raw.readings (row_hash, batch_id, source, {names})
         select md5(%(source)s || row({names})::text), %(batch_id)s, %(source)s, {names}
@@ -166,7 +166,7 @@ def _insert_new_rows() -> str:
 def _read_header(path: Path) -> list[str]:
     with _open(path) as file:
         header = next(csv.reader([file.readline().decode("utf-8-sig")]), [])
-    missing = CSV_COLUMNS.keys() - set(header) - {"ObjectId"}
+    missing = CSV_COLUMNS.keys() - set(header)
     unknown = set(header) - CSV_COLUMNS.keys()
     if missing or unknown:
         raise SchemaError(
@@ -188,5 +188,15 @@ def _file_hash(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+@contextmanager
 def _open(path: Path):
-    return gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb")
+    if path.suffix != ".zip":
+        with path.open("rb") as file:
+            yield file
+        return
+    with zipfile.ZipFile(path) as archive:
+        names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+        if len(names) != 1:
+            raise SchemaError(f"{path.name}: expected one CSV inside, found {names}")
+        with archive.open(names[0]) as file:
+            yield io.BufferedReader(file)

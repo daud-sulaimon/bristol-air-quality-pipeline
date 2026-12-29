@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Is Bristol's air getting cleaner?</title>
-<meta name="description" content="Eight years of hourly air quality readings from Bristol, checked against the council's published figures.">
+<meta name="description" content="More than two decades of hourly air quality readings from Bristol, checked against the council's published figures.">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss" crossorigin="anonymous"></script>
 <style>
 :root {
@@ -39,6 +39,7 @@ select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--pa
 .track span { position: absolute; top: 0; bottom: 0; background: var(--blue); }
 .years { position: relative; height: 1.4em; color: var(--muted); }
 .years span { position: absolute; }
+.years span:last-child { transform: translateX(-60%); }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; margin: 12px 0; }
 th, td { text-align: right; padding: 6px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -49,7 +50,6 @@ summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
   .timeline { grid-template-columns: 1fr; gap: 3px; }
   .timeline .track { margin-bottom: 10px; }
   .timeline > div:empty:not(.track) { display: none; }
-  .years span:nth-child(even) { display: none; }
   th, td { padding-inline: 7px; }
 }
 </style>
@@ -57,16 +57,16 @@ summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
 <body>
 <main>
 <h1>Is Bristol's air getting cleaner?</h1>
-<p>Mostly, yes. Nitrogen dioxide, which comes largely from traffic, has fallen at most of the city's
-monitoring stations. One street in the centre, Colston Avenue, was still well over the legal limit
-in 2022.</p>
+<p>Yes, a lot. Nitrogen dioxide (NO2), which comes largely from traffic, has more than halved since
+2010 at the long-running Parson Street and Wells Road stations. Colston Avenue in the centre is
+still over the legal limit.</p>
 <p class="muted">Built from hourly readings, <span id="period"></span>, by
 <a href="https://github.com/daud-sulaimon/bristol-air-quality-pipeline">a data pipeline by Daud Sulaimon</a>.</p>
 <dl class="facts" id="facts"></dl>
 
 <section>
 <h2>Yearly averages by station</h2>
-<p class="muted">Only years with at least 75% of hours recorded.</p>
+<p class="muted">Only years with at least 75% of hours recorded and no major fault in the data.</p>
 <div class="controls">
 <label>Pollutant<select id="pollutant"></select></label>
 <label>Highlight<select id="station"></select></label>
@@ -77,17 +77,34 @@ in 2022.</p>
 
 <section>
 <h2 id="daily-title"></h2>
-<p class="muted">Average NO2 by hour in 2022, UK time. This follows the highlighted station above.</p>
+<p class="muted">Average NO2 by hour in 2025, UK time. This follows the highlighted station above.</p>
 <div class="chart" id="daily" role="img" aria-label="Average nitrogen dioxide by hour of the day, weekdays and weekends."></div>
 </section>
 
 <section>
-<h2>After the Clean Air Zone began</h2>
-<p>Change in NO2 since 28 November 2022, up to October 2023. Each hour is compared with the same hour
-52 weeks earlier, so season, weekday and time of day match.</p>
-<div class="chart" id="zone" role="img" aria-label="Percentage change in nitrogen dioxide by station after the Clean Air Zone began."></div>
-<p class="muted">This shows what changed, not why. Weather and local roadworks also move these numbers.
-St Pauls and Temple Way stopped sending data in May 2023, so they cover about half the period.</p>
+<h2>Since the Clean Air Zone began</h2>
+<p>Change in NO2 compared with the year before the zone started on 28 November 2022. Each hour is
+compared with the same hour in the earlier year, so season, weekday and time of day match.</p>
+<div class="controls"><label>Period<select id="zone-year">
+<option value="1">First year</option><option value="2">Second year</option><option value="3" selected>Third year</option>
+</select></label></div>
+<div class="chart" id="zone" role="img" aria-label="Percentage change in nitrogen dioxide by station since the Clean Air Zone began."></div>
+<p><b>Be careful with Colston Avenue.</b> Its NO2 jumped from 50 to 66 µg/m³ in 2022, just before the
+zone began, and then returned to about 48. Most of its fall undoes that jump.</p>
+<p class="muted">This shows what changed, not why. NO2 was already falling, and weather also moves these
+numbers. St Pauls and Temple Way are missing from the second year because the official file has almost
+no 2024 data for them.</p>
+</section>
+
+<section>
+<h2>An error in the official data</h2>
+<p>NOx is made up of NO2 and NO, so the three have to add up. At Brislington Depot they don't, for
+almost every hour from 2001 to 2010. The recorded NO2 is too low by a factor of 1.533, which is the
+number used to convert NO. From 1 January 2011 the figures agree.</p>
+<div class="chart" id="fault" role="img" aria-label="Recorded and implied nitrogen dioxide at Brislington Depot, 2002 to 2025."></div>
+<p class="muted">Taken at face value, the data says pollution there jumped 43% in 2011. More likely, a
+conversion was applied to the wrong column. The pipeline flags these years and leaves them out of the
+charts above. The council has not confirmed the cause.</p>
 </section>
 
 <section>
@@ -95,9 +112,10 @@ St Pauls and Temple Way stopped sending data in May 2023, so they cover about ha
 <p id="check"></p>
 <div class="scroll" id="check-table"></div>
 <p class="muted">Published figures are from the council's
-<a href="https://www.bristol.gov.uk/files/documents/6801-air-quality-annual-status-report-2023/file">2023 Annual Status Report</a>.
-The two Temple Way differences look like they could be typing errors in the report (32.1 for 31.2,
-and 17.9 for 18.9), but that is not confirmed.</p>
+<a href="https://www.bristol.gov.uk/files/documents/6801-air-quality-annual-status-report-2023/file">2023</a> and
+<a href="https://www.bristol.gov.uk/files/documents/10157-bristol-city-council-asr-2025/file">2025</a> status
+reports. The Temple Way difference may be swapped digits in the report (32.1 for 31.2), but that is
+not confirmed.</p>
 </section>
 
 <section>
@@ -117,8 +135,8 @@ These are not official compliance figures.</p>
 <script>
 const data = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
-const charts = ["annual", "daily", "zone"].map((id) => echarts.init($(id), null, { renderer: "svg" }));
-const [annualChart, dailyChart, zoneChart] = charts;
+const charts = ["annual", "daily", "zone", "fault"].map((id) => echarts.init($(id), null, { renderer: "svg" }));
+const [annualChart, dailyChart, zoneChart, faultChart] = charts;
 
 // Resolve a CSS colour variable for the current light or dark theme.
 function color(name) {
@@ -185,7 +203,7 @@ function drawAnnual() {
       `${point.seriesName}, ${point.name}<br><b>${point.value} µg/m³</b>` },
     xAxis: axis({ type: "category", data: years.map(String), splitLine: { show: false } }),
     yAxis: axis({ type: "value", name: "µg/m³", axisLine: { show: false },
-      max: ({ max }) => Math.ceil(Math.max(max, pollutant.uk) / 10 + 0.1) * 10 }),
+      max: ({ max }) => Math.ceil((Math.max(max, pollutant.uk) * 1.02) / (pollutant.uk / 2)) * (pollutant.uk / 2) }),
     series: stations.map((station) => {
       const focus = station === chosen;
       return {
@@ -197,7 +215,6 @@ function drawAnnual() {
         symbolSize: focus ? 9 : 7,
         lineStyle: { width: 2, color: color(focus ? "blue" : "quiet") },
         itemStyle: { color: color(focus ? "blue" : "quiet") },
-        label: { show: focus, color: color("ink"), fontSize: 13, position: "top" },
       };
     }).concat({
       name: "limits",
@@ -243,13 +260,15 @@ function drawDaily() {
 }
 
 function drawZone() {
-  const rows = [...data.zone].sort((a, b) => b.change - a.change);
+  const rows = data.zone
+    .filter((row) => row.year === Number($("zone-year").value))
+    .sort((a, b) => b.change - a.change);
   zoneChart.setOption({
     ...base(),
     grid: { left: 10, right: 36, top: 8, bottom: 8, containLabel: true },
     tooltip: { ...tooltip(), trigger: "item", formatter: ({ dataIndex }) =>
       `${rows[dataIndex].station}<br>${rows[dataIndex].before} to <b>${rows[dataIndex].after} µg/m³</b>` },
-    xAxis: axis({ type: "value", show: false, min: -40 }),
+    xAxis: axis({ type: "value", show: false, min: -36, max: 8 }),
     yAxis: axis({ type: "category", data: rows.map((row) => row.station), axisLine: { show: false },
       axisLabel: { color: color("ink"), fontSize: 13 } }),
     series: [{
@@ -262,6 +281,27 @@ function drawZone() {
           formatter: `${row.change > 0 ? "+" : "−"}${Math.abs(row.change).toFixed(0)}%` },
       })),
     }],
+  }, true);
+}
+
+function drawFault() {
+  const line = (key, name, tone, type) => ({
+    name,
+    type: "line",
+    symbol: "circle",
+    symbolSize: 7,
+    lineStyle: { width: 2, color: color(tone), type },
+    itemStyle: { color: color(tone) },
+    data: data.fault.map((row) => row[key]),
+  });
+  faultChart.setOption({
+    ...base(),
+    grid: { left: 40, right: 16, top: 48, bottom: 30 },
+    legend: { right: 0, top: 0, textStyle: { color: color("ink"), fontSize: 14 } },
+    tooltip: { ...tooltip(), trigger: "axis" },
+    xAxis: axis({ type: "category", data: data.fault.map((row) => String(row.year)), splitLine: { show: false } }),
+    yAxis: axis({ type: "value", name: "µg/m³", axisLine: { show: false } }),
+    series: [line("implied", "Implied by NOx and NO", "orange", "solid"), line("recorded", "Recorded", "blue", "solid")],
   }, true);
 }
 
@@ -283,16 +323,16 @@ function drawTimeline() {
   element("div", "", $("timeline"));
   const years = element("div", "", $("timeline"));
   years.className = "years";
-  for (let year = data.firstYear; year <= data.lastYear; year += 1) {
+  for (let year = Math.ceil(data.firstYear / 5) * 5; year <= data.lastYear; year += 5) {
     element("span", year, years).style.left = percent(`${year}-01-01T00:00:00Z`);
   }
 }
 
-const drawCharts = () => { drawAnnual(); drawDaily(); drawZone(); };
+const drawCharts = () => { drawAnnual(); drawDaily(); drawZone(); drawFault(); };
 
 data.pollutants.forEach(({ code, label }) => $("pollutant").add(new Option(label, code)));
 function listStations() {
-  const chosen = $("station").value || "Colston Avenue";
+  const chosen = $("station").value || "Parson Street School";
   const names = [...new Set(data.annual
     .filter((row) => row.pollutant === $("pollutant").value && data.daily.some((day) => day.station === row.station))
     .map((row) => row.station))];
@@ -311,6 +351,7 @@ table("check-table", ["Differences", "Year", "Published", "Here"], data.differen
 
 $("pollutant").addEventListener("change", () => { listStations(); drawCharts(); });
 $("station").addEventListener("change", drawCharts);
+$("zone-year").addEventListener("change", drawZone);
 addEventListener("resize", () => charts.forEach((chart) => chart.resize()));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCharts);
 

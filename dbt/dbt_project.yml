@@ -11,6 +11,8 @@ vars:
   gap_threshold_hours: 24
   # Below this share of valid hours, an annual mean is not compared with legal limits.
   min_annual_capture: 0.75
+  # Above this share of flagged hours, an annual mean is not compared with legal limits either.
+  max_flagged_share: 0.5
 
 seeds:
   bristol_air:

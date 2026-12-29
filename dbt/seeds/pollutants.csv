@@ -1,16 +1,7 @@
-pollutant_code,pollutant_name,category,uk_annual_limit,who_annual_guideline
-nox,Nitrogen oxides (NOx),gas,,
-no2,Nitrogen dioxide (NO2),gas,40,10
-no,Nitric oxide (NO),gas,,
-pm10,Particulates under 10 microns (PM10),particulate,40,15
-pm2_5,Particulates under 2.5 microns (PM2.5),particulate,20,5
-nvpm10,Non-volatile PM10,particulate,,
-nvpm2_5,Non-volatile PM2.5,particulate,,
-vpm10,Volatile PM10,particulate,,
-vpm2_5,Volatile PM2.5,particulate,,
-o3,Ozone (O3),gas,,
-temperature,Air temperature,weather,,
-rh,Relative humidity,weather,,
-co,Carbon monoxide (CO),gas,,
-so2,Sulphur dioxide (SO2),gas,,
-pressure,Air pressure,weather,,
+pollutant_code,pollutant_name,uk_annual_limit,who_annual_guideline
+nox,Nitrogen oxides (NOx),,
+no2,Nitrogen dioxide (NO2),40,10
+no,Nitric oxide (NO),,
+pm10,Particulates under 10 microns (PM10),40,15
+pm2_5,Particulates under 2.5 microns (PM2.5),20,5
+o3,Ozone (O3),,

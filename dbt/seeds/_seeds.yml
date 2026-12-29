@@ -1,14 +1,12 @@
 version: 2
 seeds:
   - name: stations
-    description: >
-      Monitoring stations. Site type and coordinates come from the council's live service, which
-      no longer lists the two stations that closed after 2015.
+    description: Monitoring stations, with British National Grid coordinates.
     config:
       column_types:
         station_id: integer
-        latitude: numeric(9,6)
-        longitude: numeric(9,6)
+        easting: integer
+        northing: integer
     columns:
       - name: station_id
         data_tests: [unique, not_null]
@@ -25,9 +23,10 @@ seeds:
         data_tests: [unique, not_null]
   - name: council_annual_means
     description: >
-      Annual means published by Bristol City Council, used to check our own. From tables A.3, A.6
-      and A.8 of the 2023 Air Quality Annual Status Report:
+      Annual means published by Bristol City Council, used to check our own. 2018 and 2019
+      are from the 2023 Annual Status Report, later years from the 2025 report (tables A.3 and A.8):
       https://www.bristol.gov.uk/files/documents/6801-air-quality-annual-status-report-2023/file
+      https://www.bristol.gov.uk/files/documents/10157-bristol-city-council-asr-2025/file
     config:
       column_types:
         published_mean: numeric

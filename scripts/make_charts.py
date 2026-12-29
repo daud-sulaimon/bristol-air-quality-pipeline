@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import psycopg
 
@@ -32,95 +31,74 @@ def annual_no2(conn):
     rows = conn.execute(
         """
         select station_name, year, annual_mean from marts.mart_annual_compliance
-        where pollutant_code = 'no2' and has_enough_data order by station_name, year
+        where pollutant_code = 'no2' and is_reliable and year >= 2004
+        order by station_name, year
         """
     ).fetchall()
     stations = {}
     for name, year, mean in rows:
         stations.setdefault(name, []).append((year, float(mean)))
 
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    highlights = {"Parson Street School": BLUE, "Colston Avenue": ORANGE}
+    fig, ax = plt.subplots(figsize=(8, 4.4))
     for name, points in stations.items():
-        focus = name == "Colston Avenue"
+        # Leave a break in the line where a year is missing.
+        means = dict(points)
+        years = range(points[0][0], points[-1][0] + 1)
+        points = [(year, means.get(year, float("nan"))) for year in years]
+        focus = name in highlights
         ax.plot(
             *zip(*points, strict=True),
-            color=BLUE if focus else GREY,
-            linewidth=2,
+            color=highlights.get(name, GREY),
+            linewidth=2.5 if focus else 1.5,
             marker="o",
-            markersize=6 if focus else 4,
+            markersize=5 if focus else 3,
             zorder=3 if focus else 2,
         )
+        if focus:
+            ax.annotate(
+                f"{name} {points[-1][1]:.0f}",
+                points[-1],
+                (8, 0),
+                textcoords="offset points",
+                va="center",
+                weight="bold",
+                annotation_clip=False,
+            )
     ax.axhline(40, color=INK, linewidth=1, linestyle=(0, (4, 3)))
-    ax.text(2023.35, 40, "UK limit\n40", va="center", fontsize=9)
+    ax.text(2025.4, 40, "UK limit 40", va="center")
     ax.axhline(10, color=MUTED, linewidth=1, linestyle=(0, (1, 2)))
-    ax.text(2023.35, 10, "WHO guideline\n10", va="center", fontsize=9, color=MUTED)
-    for year, mean in stations["Colston Avenue"]:
-        ax.annotate(f"{mean:.0f}", (year, mean), (0, 8), textcoords="offset points", ha="center")
-    ax.text(2022.15, 65, "Colston Avenue", va="center", weight="bold")
-    [(year, mean)] = stations["Rupert Street"]
-    ax.annotate("Rupert Street", (year, mean), (8, -3), textcoords="offset points", color=MUTED)
-    ax.text(2016, 18, "Other stations", color=MUTED)
-    ax.set(xlim=(2014.7, 2023.3), ylim=(0, 100), ylabel="Annual mean NO2 (µg/m³)")
-    ax.set_title("Colston Avenue has broken the NO2 limit every full year it was measured")
+    ax.text(2025.4, 10, "WHO guideline 10", va="center", color=MUTED)
+    ax.text(2015.3, 91, "Rupert Street", va="center", color=MUTED)
+    ax.set_xticks(range(2005, 2026, 5))
+    ax.set(xlim=(2003.6, 2025.3), ylim=(0, 110), ylabel="Annual mean NO2 (µg/m³)")
+    ax.set_title("Bristol's NO2 has fallen, but Colston Avenue is still over the limit")
     fig.savefig(IMAGES / "annual_no2.png")
 
 
-def daily_profile(conn):
-    fig, ax = plt.subplots(figsize=(8, 3.8))
-    for is_weekend, label, color in ((False, "Weekdays", BLUE), (True, "Weekends", ORANGE)):
-        hours, means = zip(
-            *conn.execute(
-                """
-                select local_hour, mean_value from marts.mart_hourly_profile
-                where station_name = 'Colston Avenue' and pollutant_code = 'no2'
-                    and year = 2022 and is_weekend = %s
-                order by local_hour
-                """,
-                (is_weekend,),
-            ),
-            strict=True,
-        )
-        ax.plot(hours, means, color=color, linewidth=2)
-        ax.annotate(label, (13, means[13]), (0, -16), textcoords="offset points", weight="bold")
-    ax.set(xlim=(0, 23), ylabel="Mean NO2 (µg/m³)", xlabel="Hour of the day (UK time)")
-    ax.set_ylim(bottom=0)
-    ax.set_xticks(range(0, 24, 3), [f"{hour:02}:00" for hour in range(0, 24, 3)])
-    ax.set_title("NO2 follows the working day (Colston Avenue, 2022)")
-    fig.savefig(IMAGES / "daily_profile.png")
-
-
-def station_coverage(conn):
-    stations = conn.execute(
-        """
-        select station_id, station_name, first_measured_at, last_measured_at
-        from marts.dim_stations where first_measured_at is not null
-        order by last_measured_at, first_measured_at desc
-        """
-    ).fetchall()
-    fig, ax = plt.subplots(figsize=(8, 3.8))
-    for position, (station_id, _, first, last) in enumerate(stations):
-        ax.barh(position, last - first, left=first, height=0.5, color=BLUE)
-        gaps = conn.execute(
+def brislington_error(conn):
+    years, recorded, implied = zip(
+        *conn.execute(
             """
-            select last_reading_at, next_reading_at - last_reading_at from marts.mart_station_gaps
-            where station_id = %s and not is_ongoing
-            """,
-            (station_id,),
-        )
-        for start, length in gaps:
-            ax.barh(position, length, left=start, height=0.5, color="white")
-    ax.set_yticks(range(len(stations)), [name for _, name, *_ in stations])
-    ax.xaxis.set_major_locator(mdates.YearLocator())
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-    ax.tick_params(axis="y", length=0)
-    ax.spines["left"].set_visible(False)
-    ax.set_title("When each station was recording (white: gaps over 24 hours)")
-    fig.savefig(IMAGES / "station_coverage.png")
+            select year, recorded_no2, implied_no2 from marts.mart_nox_consistency
+            where station_name = 'Brislington Depot' and year between 2002 and 2025
+            order by year
+            """
+        ),
+        strict=True,
+    )
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    ax.plot(years, implied, color=ORANGE, linewidth=2.5)
+    ax.plot(years, recorded, color=BLUE, linewidth=2.5)
+    ax.text(2005, 39, "Implied by NOx and NO", weight="bold")
+    ax.text(2005, 18, "Recorded", weight="bold")
+    ax.set(ylim=(0, 45), ylabel="Annual mean NO2 (µg/m³)")
+    ax.set_title("Brislington Depot's recorded NO2 looks too low until 2011")
+    fig.savefig(IMAGES / "brislington_error.png")
 
 
 if __name__ == "__main__":
     IMAGES.mkdir(parents=True, exist_ok=True)
     with psycopg.connect() as connection:
         annual_no2(connection)
-        daily_profile(connection)
-        station_coverage(connection)
+        brislington_error(connection)

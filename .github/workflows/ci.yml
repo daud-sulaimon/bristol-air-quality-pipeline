@@ -40,11 +40,11 @@ jobs:
       - run: pytest
       - name: Build the models from the sample data
         run: |
-          bristol-air load-csv data/sample/bristol_may_2023.csv.gz
+          bristol-air load-csv data/sample/bristol_winter_2024_25.zip
           dbt build
       - name: Run again, as an hourly run would
         run: |
-          bristol-air load-csv --force data/sample/bristol_may_2023.csv.gz
+          bristol-air load-csv --force data/sample/bristol_winter_2024_25.zip
           dbt build
 
   docker:

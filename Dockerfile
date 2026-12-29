@@ -14,10 +14,10 @@ CMD ["bristol-air", "load-live"]
 # virtual environment and Airflow calls its commands.
 FROM apache/airflow:3.1.0-python3.12 AS airflow
 USER root
-RUN mkdir -p /opt/pipeline && chown airflow /opt/pipeline
+RUN mkdir -p /opt/pipeline /tmp/build && chown airflow /opt/pipeline /tmp/build
 USER airflow
-COPY pyproject.toml /tmp/build/
-COPY src /tmp/build/src
+COPY --chown=airflow pyproject.toml /tmp/build/
+COPY --chown=airflow src /tmp/build/src
 RUN python -m venv /opt/pipeline/venv \
     && /opt/pipeline/venv/bin/pip install --no-cache-dir /tmp/build \
     && ln -s /opt/pipeline/venv/bin/dbt /opt/pipeline/venv/bin/bristol-air /home/airflow/.local/bin/
