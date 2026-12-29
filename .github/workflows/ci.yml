@@ -60,3 +60,14 @@ jobs:
             airflow dags reserialize &&
             airflow dags list | grep bristol_air_quality &&
             dbt build --project-dir $DBT_PROJECT_DIR --profiles-dir $DBT_PROJECT_DIR'
+
+  # Uses the council's real services. It may fail when they are down, so it does not fail the build.
+  real-data:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build pipeline
+      - run: make history
+      - run: make live
+      - run: make build
